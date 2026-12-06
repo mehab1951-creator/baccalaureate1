@@ -1,0 +1,6 @@
+{
+  "name": "بكالوريا — منصة الأبحاث الأكاديمية لثانية بكالوريا",
+  "description": "منصة بكالوريا لإعداد وكتابة الأبحاث المدرسية لطلاب الصف الثاني بكالوريا في مصر وفق هيكل الأسئلة الخمسة وبصيغة PDF احترافية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
