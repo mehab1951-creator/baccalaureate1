@@ -1,0 +1,463 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Read-only startup connection probe
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'mehab1951@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOrderCompletedOrBacked(data) {
+      return data.status == 'COMPLETED' ||
+        ('hasResearchPaper' in data && data.hasResearchPaper == true) ||
+        ('pdfUrl' in data && data.pdfUrl is string && data.pdfUrl.size() > 0) ||
+        ('pptxUrl' in data && data.pptxUrl is string && data.pptxUrl.size() > 0);
+    }
+
+    function isPptxOrderCompletedOrBacked(data) {
+      return data.status == 'COMPLETED' ||
+        ('pptxUrl' in data && data.pptxUrl is string && data.pptxUrl.size() > 0);
+    }
+
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidClientAccount(data, clientId) {
+      return data.keys().hasAll([
+          'clientId', 'ownerUid', 'localUserId', 'fullName', 'phone', 'role',
+          'registeredAt', 'singleRequestsCount', 'packagesCount',
+          'completedResearchesCount', 'totalPaidEgp', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clientId', 'ownerUid', 'localUserId', 'fullName', 'phone', 'role',
+          'registeredAt', 'singleRequestsCount', 'packagesCount',
+          'completedResearchesCount', 'totalPaidEgp', 'lastOrderAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.clientId) &&
+        data.clientId == clientId &&
+        isValidId(data.ownerUid) &&
+        data.localUserId is number && data.localUserId >= 1 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 15 &&
+        data.phone.matches('^[0-9]{8,15}$') &&
+        data.role in ['STUDENT', 'ADMIN'] &&
+        data.registeredAt is string && data.registeredAt.size() >= 4 && data.registeredAt.size() <= 40 &&
+        data.singleRequestsCount is number && data.singleRequestsCount >= 0 &&
+        data.packagesCount is number && data.packagesCount >= 0 &&
+        data.completedResearchesCount is number && data.completedResearchesCount >= 0 &&
+        data.totalPaidEgp is number && data.totalPaidEgp >= 0 &&
+        (!('lastOrderAt' in data) || (data.lastOrderAt is string && data.lastOrderAt.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResearchOrder(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'ownerUid', 'orderKind', 'localId', 'referenceCode',
+          'studentName', 'ownerPhone', 'schoolName', 'educationalAdmin',
+          'subject', 'researchTitle', 'participationMode', 'paymentMethod',
+          'paymentAmountEgp', 'status', 'wordCount', 'pageCount',
+          'localCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'ownerUid', 'orderKind', 'localId', 'referenceCode',
+          'studentName', 'ownerPhone', 'senderPhone', 'schoolName', 'educationalAdmin',
+          'trackLabel', 'packageCode', 'trackId', 'fourthSubject',
+          'teamName', 'supervisorName', 'mainResearchQuestion',
+          'questions', 'participants', 'hasResearchPaper',
+          'subject', 'researchTitle', 'participationMode',
+          'paymentMethod', 'paymentAmountEgp', 'promoCode', 'discountAmountEgp',
+          'status', 'wordCount', 'pageCount', 'receiptUrl', 'pdfUrl',
+          'formFillMode', 'includePptx', 'sourceType', 'slideCount', 'pptxSlideCount', 'pptxUrl',
+          'receiptVerificationStatus', 'receiptVerificationSummary', 'receiptTxId',
+          'localCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.orderId == orderId &&
+        isValidId(data.ownerUid) &&
+        data.orderKind in ['SINGLE', 'PACKAGE', 'PPTX'] &&
+        data.localId is number && data.localId >= 1 &&
+        data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40 &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        data.ownerPhone is string && data.ownerPhone.size() >= 8 && data.ownerPhone.size() <= 15 &&
+        data.ownerPhone.matches('^[0-9]{8,15}$') &&
+        (!('senderPhone' in data) || (data.senderPhone is string && data.senderPhone.size() >= 10 && data.senderPhone.size() <= 20 && data.senderPhone.matches('^[0-9]{10,20}$'))) &&
+        data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+        data.educationalAdmin is string && data.educationalAdmin.size() >= 2 && data.educationalAdmin.size() <= 160 &&
+        (!('trackLabel' in data) || (data.trackLabel is string && data.trackLabel.size() <= 120)) &&
+        (!('packageCode' in data) || (data.packageCode is string && data.packageCode.size() >= 2 && data.packageCode.size() <= 40)) &&
+        (!('trackId' in data) || (data.trackId is string && data.trackId.size() <= 40)) &&
+        (!('fourthSubject' in data) || (data.fourthSubject is string && data.fourthSubject.size() <= 160)) &&
+        (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 160)) &&
+        (!('supervisorName' in data) || (data.supervisorName is string && data.supervisorName.size() <= 160)) &&
+        (!('mainResearchQuestion' in data) || (data.mainResearchQuestion is string && data.mainResearchQuestion.size() <= 800)) &&
+        (!('questions' in data) || (data.questions is list && data.questions.size() <= 5 && (data.questions.size() == 0 || (data.questions[0] is string && data.questions[0].size() <= 800)))) &&
+        (!('participants' in data) || (data.participants is list && data.participants.size() <= 5 && (data.participants.size() == 0 || data.participants[0] is map))) &&
+        (!('hasResearchPaper' in data) || data.hasResearchPaper is bool) &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.researchTitle is string && data.researchTitle.size() >= 2 && data.researchTitle.size() <= 300 &&
+        data.participationMode in ['INDIVIDUAL', 'GROUP'] &&
+        data.paymentMethod in ['VODAFONE_CASH', 'INSTAPAY'] &&
+        data.paymentAmountEgp is number && data.paymentAmountEgp >= 0 &&
+        (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() >= 1 && data.promoCode.size() <= 32)) &&
+        (!('discountAmountEgp' in data) || (data.discountAmountEgp is number && data.discountAmountEgp >= 0)) &&
+        data.status in ['PENDING_PAYMENT_REVIEW', 'GENERATING', 'COMPLETED', 'REJECTED', 'FAILED'] &&
+        data.wordCount is number && data.wordCount >= 0 &&
+        data.pageCount is number && data.pageCount >= 0 &&
+        (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 500)) &&
+        (!('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() <= 500)) &&
+        (!('formFillMode' in data) || data.formFillMode in ['AI_AUTO', 'BLANK_PRINT']) &&
+        (!('includePptx' in data) || data.includePptx is bool) &&
+        (!('sourceType' in data) || data.sourceType in ['RESEARCH_ID', 'FILE_UPLOAD', 'EXISTING_RESEARCH', 'UPLOADED_FILE']) &&
+        (!('slideCount' in data) || (data.slideCount is number && data.slideCount >= 11 && data.slideCount <= 15)) &&
+        (!('pptxSlideCount' in data) || (data.pptxSlideCount is number && data.pptxSlideCount >= 11 && data.pptxSlideCount <= 15)) &&
+        (!('pptxUrl' in data) || (data.pptxUrl is string && data.pptxUrl.size() <= 500)) &&
+        (!('receiptVerificationStatus' in data) || data.receiptVerificationStatus in ['PENDING', 'GREEN', 'YELLOW', 'RED']) &&
+        (!('receiptVerificationSummary' in data) || (data.receiptVerificationSummary is string && data.receiptVerificationSummary.size() <= 500)) &&
+        (!('receiptTxId' in data) || (data.receiptTxId is string && data.receiptTxId.size() <= 120)) &&
+        data.localCreatedAt is string && data.localCreatedAt.size() >= 4 && data.localCreatedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResearchPaper(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'ownerUid', 'referenceCode', 'subject', 'researchTitle',
+          'paper', 'wordCount', 'pageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'ownerUid', 'referenceCode', 'packageCode', 'subject',
+          'researchTitle', 'mainResearchQuestion', 'teamName', 'supervisorName',
+          'questions', 'participants', 'paper', 'wordCount', 'pageCount', 'pdfUrl',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.orderId == orderId &&
+        isValidId(data.ownerUid) &&
+        data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40 &&
+        (!('packageCode' in data) || (data.packageCode is string && data.packageCode.size() >= 2 && data.packageCode.size() <= 40)) &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.researchTitle is string && data.researchTitle.size() >= 2 && data.researchTitle.size() <= 300 &&
+        (!('mainResearchQuestion' in data) || (data.mainResearchQuestion is string && data.mainResearchQuestion.size() <= 800)) &&
+        (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 160)) &&
+        (!('supervisorName' in data) || (data.supervisorName is string && data.supervisorName.size() <= 160)) &&
+        (!('questions' in data) || (data.questions is list && data.questions.size() <= 5 && (data.questions.size() == 0 || (data.questions[0] is string && data.questions[0].size() <= 800)))) &&
+        (!('participants' in data) || (data.participants is list && data.participants.size() <= 5 && (data.participants.size() == 0 || data.participants[0] is map))) &&
+        data.paper is map &&
+        data.paper.keys().hasAll(['introduction', 'conclusion', 'references', 'totalWordCount']) &&
+        data.paper.introduction is map &&
+        data.paper.conclusion is map &&
+        data.paper.references is list && data.paper.references.size() <= 40 &&
+        data.paper.totalWordCount is number && data.paper.totalWordCount >= 0 &&
+        data.wordCount is number && data.wordCount >= 0 &&
+        data.pageCount is number && data.pageCount >= 0 &&
+        (!('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPromoCodeStat(data, code) {
+      return data.keys().hasAll([
+          'code', 'completedCount', 'inProgressCount', 'rejectedCount',
+          'totalDiscountEgp', 'totalRevenueEgp', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'completedCount', 'inProgressCount', 'rejectedCount',
+          'totalDiscountEgp', 'totalRevenueEgp', 'createdAt', 'updatedAt'
+        ]) &&
+        code is string && code.size() >= 2 && code.size() <= 32 &&
+        code.matches('^[A-Z0-9_\\-]+$') &&
+        data.code == code &&
+        data.completedCount is number && data.completedCount >= 0 &&
+        data.inProgressCount is number && data.inProgressCount >= 0 &&
+        data.rejectedCount is number && data.rejectedCount >= 0 &&
+        data.totalDiscountEgp is number && data.totalDiscountEgp >= 0 &&
+        data.totalRevenueEgp is number && data.totalRevenueEgp >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPptxOrder(data, pptxOrderId) {
+      return data.keys().hasAll([
+          'pptxOrderId', 'ownerUid', 'localId', 'pptxCode', 'studentName',
+          'ownerPhone', 'subject', 'title', 'sourceType', 'slideCount',
+          'paymentMethod', 'paymentAmountEgp', 'status', 'localCreatedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'pptxOrderId', 'ownerUid', 'localId', 'pptxCode', 'studentName',
+          'ownerPhone', 'senderPhone', 'subject', 'title', 'sourceType', 'slideCount',
+          'paymentMethod', 'paymentAmountEgp', 'status', 'receiptUrl', 'pptxUrl',
+          'receiptVerificationStatus', 'receiptVerificationSummary', 'receiptTxId',
+          'localCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.pptxOrderId) &&
+        data.pptxOrderId == pptxOrderId &&
+        isValidId(data.ownerUid) &&
+        data.localId is number && data.localId >= 1 &&
+        data.pptxCode is string && data.pptxCode.size() >= 3 && data.pptxCode.size() <= 40 &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        data.ownerPhone is string && data.ownerPhone.size() >= 8 && data.ownerPhone.size() <= 15 &&
+        data.ownerPhone.matches('^[0-9]{8,15}$') &&
+        (!('senderPhone' in data) || (data.senderPhone is string && data.senderPhone.size() >= 10 && data.senderPhone.size() <= 20 && data.senderPhone.matches('^[0-9]{10,20}$'))) &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 300 &&
+        data.sourceType in ['RESEARCH_ID', 'FILE_UPLOAD', 'EXISTING_RESEARCH', 'UPLOADED_FILE'] &&
+        data.slideCount is number && data.slideCount >= 11 && data.slideCount <= 15 &&
+        data.paymentMethod in ['VODAFONE_CASH', 'INSTAPAY'] &&
+        data.paymentAmountEgp is number && data.paymentAmountEgp >= 0 &&
+        data.status in ['PENDING_PAYMENT_REVIEW', 'GENERATING', 'COMPLETED', 'REJECTED', 'FAILED'] &&
+        (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 500)) &&
+        (!('pptxUrl' in data) || (data.pptxUrl is string && data.pptxUrl.size() <= 500)) &&
+        (!('receiptVerificationStatus' in data) || data.receiptVerificationStatus in ['PENDING', 'GREEN', 'YELLOW', 'RED']) &&
+        (!('receiptVerificationSummary' in data) || (data.receiptVerificationSummary is string && data.receiptVerificationSummary.size() <= 500)) &&
+        (!('receiptTxId' in data) || (data.receiptTxId is string && data.receiptTxId.size() <= 120)) &&
+        data.localCreatedAt is string && data.localCreatedAt.size() >= 4 && data.localCreatedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConfig(data, configId) {
+      return data.keys().hasAll(['configId', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'configId', 'active', 'title', 'startsAtMs', 'endsAtMs',
+          'promoPriceEgp', 'regularPriceEgp', 'packagePromoPriceEgp',
+          'packageRegularPriceEgp', 'pptxPrice11To12Egp', 'pptxPrice13To15Egp',
+          'updatedAt'
+        ]) &&
+        isValidId(data.configId) &&
+        data.configId == configId &&
+        (!('active' in data) || data.active is bool) &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('startsAtMs' in data) || (data.startsAtMs is number && data.startsAtMs >= 0)) &&
+        (!('endsAtMs' in data) || (data.endsAtMs is number && data.endsAtMs >= 0)) &&
+        (!('promoPriceEgp' in data) || (data.promoPriceEgp is number && data.promoPriceEgp >= 0)) &&
+        (!('regularPriceEgp' in data) || (data.regularPriceEgp is number && data.regularPriceEgp >= 0)) &&
+        (!('packagePromoPriceEgp' in data) || (data.packagePromoPriceEgp is number && data.packagePromoPriceEgp >= 0)) &&
+        (!('packageRegularPriceEgp' in data) || (data.packageRegularPriceEgp is number && data.packageRegularPriceEgp >= 0)) &&
+        (!('pptxPrice11To12Egp' in data) || (data.pptxPrice11To12Egp is number && data.pptxPrice11To12Egp >= 0)) &&
+        (!('pptxPrice13To15Egp' in data) || (data.pptxPrice13To15Egp is number && data.pptxPrice13To15Egp >= 0)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResearchJob(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'referenceCode', 'status', 'model', 'autoFallback',
+          'currentBatch', 'completedBatches', 'totalCostEgp', 'isOverBudget',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'referenceCode', 'status', 'model', 'autoFallback',
+          'currentBatch', 'completedBatches', 'totalCostEgp', 'isOverBudget',
+          'errorCode', 'errorSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.orderId == orderId &&
+        data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40 &&
+        data.status in ['QUEUED', 'GENERATING', 'COMPLETED', 'FAILED'] &&
+        data.model is string && data.model.size() >= 3 && data.model.size() <= 64 &&
+        data.autoFallback is bool &&
+        data.currentBatch is number && data.currentBatch >= 1 && data.currentBatch <= 3 &&
+        data.completedBatches is list && data.completedBatches.size() <= 3 &&
+        data.totalCostEgp is number && data.totalCostEgp >= 0 &&
+        data.isOverBudget is bool &&
+        (!('errorCode' in data) || (data.errorCode is string && data.errorCode.size() <= 40)) &&
+        (!('errorSummary' in data) || (data.errorSummary is string && data.errorSummary.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(uid) &&
+        isValidAdminUser(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        (isBootstrappedAdmin() || isAdmin());
+      allow update: if isAdmin() && isValidId(uid) &&
+        isValidAdminUser(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /clients/{clientId} {
+      allow get: if isVerifiedUser() && isValidId(clientId) &&
+        (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerifiedUser() &&
+        (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(clientId) &&
+        isValidClientAccount(incoming(), clientId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().role == 'STUDENT'));
+      allow update: if isVerifiedUser() && isValidId(clientId) &&
+        isValidClientAccount(incoming(), clientId) &&
+        incoming().clientId == existing().clientId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) &&
+        (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerifiedUser() &&
+        (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(orderId) &&
+        isValidResearchOrder(incoming(), orderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().status == 'PENDING_PAYMENT_REVIEW'));
+      allow update: if isAdmin() && isValidId(orderId) &&
+        isValidResearchOrder(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (!isOrderCompletedOrBacked(existing()) || incoming().status in ['COMPLETED', 'GENERATING']) &&
+        (existing().status == 'PENDING_PAYMENT_REVIEW' || incoming().status != 'PENDING_PAYMENT_REVIEW');
+      allow delete: if false;
+    }
+
+    match /researchPapers/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) &&
+        (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerifiedUser() &&
+        (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(orderId) &&
+        isValidResearchPaper(incoming(), orderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        (
+          exists(/databases/$(database)/documents/orders/$(orderId)) ||
+          existsAfter(/databases/$(database)/documents/orders/$(orderId))
+        );
+      allow update: if isVerifiedUser() && isValidId(orderId) &&
+        isValidResearchPaper(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    match /promoStats/{code} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidPromoCodeStat(incoming(), code) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidPromoCodeStat(incoming(), code) &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /pptxOrders/{pptxOrderId} {
+      allow get: if isVerifiedUser() && isValidId(pptxOrderId) &&
+        (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerifiedUser() &&
+        (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(pptxOrderId) &&
+        isValidPptxOrder(incoming(), pptxOrderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().status == 'PENDING_PAYMENT_REVIEW'));
+      allow update: if isAdmin() && isValidId(pptxOrderId) &&
+        isValidPptxOrder(incoming(), pptxOrderId) &&
+        incoming().pptxOrderId == existing().pptxOrderId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (!isPptxOrderCompletedOrBacked(existing()) || incoming().status in ['COMPLETED', 'GENERATING']) &&
+        (existing().status == 'PENDING_PAYMENT_REVIEW' || incoming().status != 'PENDING_PAYMENT_REVIEW');
+      allow delete: if false;
+    }
+
+    match /platformConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) &&
+        isValidPlatformConfig(incoming(), configId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) &&
+        isValidPlatformConfig(incoming(), configId) &&
+        incoming().configId == existing().configId &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /researchJobs/{orderId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(orderId) &&
+        isValidResearchJob(incoming(), orderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) &&
+        isValidResearchJob(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

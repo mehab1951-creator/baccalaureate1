@@ -1,0 +1,741 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator identity document granting privileged read/write access to platform records.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "fullName", "createdAt"]
+    },
+    "ClientAccount": {
+      "title": "ClientAccount",
+      "description": "Registered student or administrator account profile and order summary (excludes all password hashes and credentials).",
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "localUserId": {
+          "type": "number"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 15,
+          "pattern": "^[0-9]{8,15}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["STUDENT", "ADMIN"]
+        },
+        "registeredAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "singleRequestsCount": {
+          "type": "number"
+        },
+        "packagesCount": {
+          "type": "number"
+        },
+        "completedResearchesCount": {
+          "type": "number"
+        },
+        "totalPaidEgp": {
+          "type": "number"
+        },
+        "lastOrderAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clientId",
+        "ownerUid",
+        "localUserId",
+        "fullName",
+        "phone",
+        "role",
+        "registeredAt",
+        "singleRequestsCount",
+        "packagesCount",
+        "completedResearchesCount",
+        "totalPaidEgp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResearchOrder": {
+      "title": "ResearchOrder",
+      "description": "Protected cloud record of a single-subject research request or 4-subject Baccalaureate package.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderKind": {
+          "type": "string",
+          "enum": ["SINGLE", "PACKAGE", "PPTX"]
+        },
+        "localId": {
+          "type": "number"
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ownerPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 15,
+          "pattern": "^[0-9]{8,15}$"
+        },
+        "senderPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^[0-9]{10,20}$"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "educationalAdmin": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "trackLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "packageCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "trackId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "fourthSubject": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "supervisorName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "mainResearchQuestion": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "questions": {
+          "type": "array",
+          "description": "Up to 5 sub-questions assigned to the research request."
+        },
+        "participants": {
+          "type": "array",
+          "description": "Up to 5 participating students and their assigned question numbers."
+        },
+        "hasResearchPaper": {
+          "type": "boolean"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "researchTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "participationMode": {
+          "type": "string",
+          "enum": ["INDIVIDUAL", "GROUP"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["VODAFONE_CASH", "INSTAPAY"]
+        },
+        "paymentAmountEgp": {
+          "type": "number"
+        },
+        "promoCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "discountAmountEgp": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING_PAYMENT_REVIEW",
+            "GENERATING",
+            "COMPLETED",
+            "REJECTED",
+            "FAILED"
+          ]
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "receiptUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "pdfUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "formFillMode": {
+          "type": "string",
+          "enum": ["AI_AUTO", "BLANK_PRINT"]
+        },
+        "includePptx": {
+          "type": "boolean"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["RESEARCH_ID", "FILE_UPLOAD", "EXISTING_RESEARCH", "UPLOADED_FILE"]
+        },
+        "slideCount": {
+          "type": "number"
+        },
+        "pptxSlideCount": {
+          "type": "number"
+        },
+        "pptxUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "receiptVerificationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "GREEN", "YELLOW", "RED"]
+        },
+        "receiptVerificationSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "receiptTxId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "localCreatedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerUid",
+        "orderKind",
+        "localId",
+        "referenceCode",
+        "studentName",
+        "ownerPhone",
+        "schoolName",
+        "educationalAdmin",
+        "subject",
+        "researchTitle",
+        "participationMode",
+        "paymentMethod",
+        "paymentAmountEgp",
+        "status",
+        "wordCount",
+        "pageCount",
+        "localCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResearchPaper": {
+      "title": "ResearchPaper",
+      "description": "Complete generated research paper content (5 mabāhith, introduction, survey, conclusion, references) persisted natively in Cloud Firestore for permanent on-demand PDF generation across devices.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "packageCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "researchTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "mainResearchQuestion": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "supervisorName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "questions": {
+          "type": "array"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "paper": {
+          "type": "object",
+          "description": "Structured GeneratedResearchPaper object (introduction, mabāhith, fieldSurvey, conclusion, references, totalWordCount)."
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "pdfUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerUid",
+        "referenceCode",
+        "subject",
+        "researchTitle",
+        "paper",
+        "wordCount",
+        "pageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromoCodeStat": {
+      "title": "PromoCodeStat",
+      "description": "Confirmed and completed promo code usage statistics for Baccalaureate package discounts (HAMO, SASA).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "inProgressCount": {
+          "type": "number"
+        },
+        "rejectedCount": {
+          "type": "number"
+        },
+        "totalDiscountEgp": {
+          "type": "number"
+        },
+        "totalRevenueEgp": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "completedCount",
+        "inProgressCount",
+        "rejectedCount",
+        "totalDiscountEgp",
+        "totalRevenueEgp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PptxOrder": {
+      "title": "PptxOrder",
+      "description": "Standalone PowerPoint presentation generation order (11 to 15 slides).",
+      "type": "object",
+      "properties": {
+        "pptxOrderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "localId": {
+          "type": "number"
+        },
+        "pptxCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ownerPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 15,
+          "pattern": "^[0-9]{8,15}$"
+        },
+        "senderPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^[0-9]{10,20}$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["RESEARCH_ID", "FILE_UPLOAD", "EXISTING_RESEARCH", "UPLOADED_FILE"]
+        },
+        "slideCount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["VODAFONE_CASH", "INSTAPAY"]
+        },
+        "paymentAmountEgp": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_PAYMENT_REVIEW", "GENERATING", "COMPLETED", "REJECTED", "FAILED"]
+        },
+        "receiptUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "pptxUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "receiptVerificationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "GREEN", "YELLOW", "RED"]
+        },
+        "receiptVerificationSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "receiptTxId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "localCreatedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pptxOrderId",
+        "ownerUid",
+        "localId",
+        "pptxCode",
+        "studentName",
+        "ownerPhone",
+        "subject",
+        "title",
+        "sourceType",
+        "slideCount",
+        "paymentMethod",
+        "paymentAmountEgp",
+        "status",
+        "localCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Public non-PII platform promo countdown configuration synced across devices.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "startsAtMs": {
+          "type": "number"
+        },
+        "endsAtMs": {
+          "type": "number"
+        },
+        "promoPriceEgp": {
+          "type": "number"
+        },
+        "regularPriceEgp": {
+          "type": "number"
+        },
+        "packagePromoPriceEgp": {
+          "type": "number"
+        },
+        "packageRegularPriceEgp": {
+          "type": "number"
+        },
+        "pptxPrice11To12Egp": {
+          "type": "number"
+        },
+        "pptxPrice13To15Egp": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["configId", "updatedAt"]
+    },
+    "ResearchJob": {
+      "title": "ResearchJob",
+      "description": "Admin-only telemetry snapshot tracking 3-batch research generation progress, per-batch AI model cost (EGP), budget alerts, and structured error telemetry.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "GENERATING", "COMPLETED", "FAILED"]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "autoFallback": {
+          "type": "boolean"
+        },
+        "currentBatch": {
+          "type": "number"
+        },
+        "completedBatches": {
+          "type": "array",
+          "description": "List of completed batch indices (1..3)."
+        },
+        "totalCostEgp": {
+          "type": "number"
+        },
+        "isOverBudget": {
+          "type": "boolean"
+        },
+        "errorCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "errorSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "referenceCode",
+        "status",
+        "model",
+        "autoFallback",
+        "currentBatch",
+        "completedBatches",
+        "totalCostEgp",
+        "isOverBudget",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin identities for RBAC."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientAccount" },
+      "description": "Registered customer profiles and order summaries (PII restricted to owner or admin)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ResearchOrder" },
+      "description": "Synced research orders, child package requests, 4-subject packages, and standalone PowerPoint (PPTX) orders."
+    },
+    "/researchPapers/{orderId}": {
+      "schema": { "$ref": "#/entities/ResearchPaper" },
+      "description": "Full structured research content persisted for permanent cross-device PDF generation."
+    },
+    "/promoStats/{code}": {
+      "schema": { "$ref": "#/entities/PromoCodeStat" },
+      "description": "Admin-only promo code usage metrics for completed paid packages."
+    },
+    "/pptxOrders/{pptxOrderId}": {
+      "schema": { "$ref": "#/entities/PptxOrder" },
+      "description": "Standalone PowerPoint presentation generation orders."
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Public 48-hour promo timer state and pricing metadata."
+    },
+    "/researchJobs/{orderId}": {
+      "schema": { "$ref": "#/entities/ResearchJob" },
+      "description": "Admin-only research generation pipeline job progress, EGP cost, budget alert, and error telemetry."
+    }
+  }
+}

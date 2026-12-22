@@ -1,0 +1,13 @@
+.aistudio/
+.git/
+uploads/
+data/*.sqlite-wal
+data/*.sqlite-shm
+node_modules/.vite/
+node_modules/**/*.map
+*.log
+*.tsbuildinfo
+.eslintcache
+.env
+.env.*
+!.env.example

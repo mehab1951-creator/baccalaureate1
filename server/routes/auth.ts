@@ -1,17 +1,111 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import express from 'express';
 import { settings } from '../../config/settings.ts';
-import { getDb, isAdminConfigured, normalizePhone, type DbUser } from '../db.ts';
+import {
+  getDb,
+  getInteractiveStudentsCount,
+  isAdminConfigured,
+  isValidBcryptHash,
+  normalizePhone,
+  type DbUser,
+} from '../db.ts';
 import {
   requireAuth,
   signAuthToken,
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
+import { verifyFirebaseAdminToken } from '../services/firebaseAdmin.ts';
 
 const router = express.Router();
 
 function isValidPhone(phone: string): boolean {
   return /^01[0125]\d{8}$/.test(phone) || /^\d{8,15}$/.test(phone);
+}
+
+function isValidEgyptianStudentPhone(phone: string): boolean {
+  if (!/^01[0125]\d{8}$/.test(phone)) {
+    return false;
+  }
+  const tail8 = phone.slice(3);
+  if (new Set(tail8).size <= 1) {
+    return false;
+  }
+  if (/^01(?:01){4}0?$/.test(phone) || phone === '01234567890' || phone === '01112345678' || phone === '01098765432') {
+    return false;
+  }
+  return true;
+}
+
+const FAKE_NAME_TOKENS = new Set([
+  'طالب',
+  'طالبه',
+  'مستخدم',
+  'تجربه',
+  'تيست',
+  'ادمن',
+  'الادمن',
+  'حساب',
+  'مجهول',
+  'فلان',
+  'اسم',
+  'شخص',
+  'مشترك',
+  'test',
+  'user',
+  'student',
+  'admin',
+  'demo',
+  'guest',
+  'unknown',
+  'none',
+  'asdf',
+  'qwer',
+  'xxxx',
+  'aaaa',
+]);
+
+function normalizeNameToken(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي');
+}
+
+function validateStudentRealFullName(rawName: string): { valid: boolean; cleaned: string; error?: string } {
+  const cleaned = rawName.replace(/\s+/g, ' ').trim();
+  if (cleaned.length < 5 || cleaned.length > 100) {
+    return {
+      valid: false,
+      cleaned,
+      error: 'يرجى كتابة الاسم الحقيقي ثنائياً أو ثلاثياً (كلمتان على الأقل دون أرقام أو أسماء مستعارة).',
+    };
+  }
+  if (!/^[\u0621-\u064AA-Za-z\s]+$/.test(cleaned)) {
+    return {
+      valid: false,
+      cleaned,
+      error: 'يجب أن يحتوي الاسم الحقيقي على حروف عربية أو إنجليزية فقط دون أرقام أو رموز.',
+    };
+  }
+  const parts = cleaned.split(' ').filter(Boolean);
+  if (parts.length < 2 || parts.some((p) => p.length < 2)) {
+    return {
+      valid: false,
+      cleaned,
+      error: 'يرجى كتابة اسمك الحقيقي ثنائياً أو ثلاثياً (كلمتان على الأقل، كل اسم من حرفين فأكثر).',
+    };
+  }
+  if (parts.some((p) => FAKE_NAME_TOKENS.has(normalizeNameToken(p)) || /^(.)\1{2,}$/.test(normalizeNameToken(p)))) {
+    return {
+      valid: false,
+      cleaned,
+      error: 'يُمنع استخدام الألقاب أو الأسماء الوهمية أو المستعارة. يرجى كتابة اسمك الحقيقي ثنائياً أو ثلاثياً.',
+    };
+  }
+  return { valid: true, cleaned };
 }
 
 router.get('/admin-status', (_req, res) => {
@@ -100,19 +194,23 @@ router.post('/claim-admin', (req, res) => {
 });
 
 router.post('/register', (req, res) => {
-  const fullName =
-    typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
+  const rawFullName =
+    typeof req.body?.fullName === 'string' ? req.body.fullName : '';
   const rawPhone = typeof req.body?.phone === 'string' ? req.body.phone : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-  if (fullName.length < 3 || fullName.length > 100) {
-    res.status(400).json({ error: 'يرجى كتابة الاسم الكامل (3 أحرف على الأقل).' });
+  const nameValidation = validateStudentRealFullName(rawFullName);
+  if (!nameValidation.valid) {
+    res.status(400).json({ error: nameValidation.error });
     return;
   }
+  const fullName = nameValidation.cleaned;
 
   const phone = normalizePhone(rawPhone);
-  if (!isValidPhone(phone)) {
-    res.status(400).json({ error: 'يرجى إدخال رقم هاتف صحيح (مثال: 01012345678).' });
+  if (!isValidEgyptianStudentPhone(phone)) {
+    res.status(400).json({
+      error: 'يرجى إدخال رقم هاتف مصري صحيح مكون من 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015',
+    });
     return;
   }
 
@@ -123,10 +221,34 @@ router.post('/register', (req, res) => {
 
   const db = getDb();
   const existing = db
-    .prepare('SELECT id FROM users WHERE phone = ?')
-    .get(phone) as { id: number } | undefined;
+    .prepare('SELECT id, full_name, password_hash, role FROM users WHERE phone = ?')
+    .get(phone) as
+    | { id: number; full_name: string; password_hash: string; role: 'STUDENT' | 'ADMIN' }
+    | undefined;
 
   if (existing) {
+    if (existing.role === 'STUDENT' && !isValidBcryptHash(existing.password_hash)) {
+      const passwordHash = bcrypt.hashSync(password, 12);
+      const nextName = fullName.length >= 3 ? fullName : existing.full_name;
+      db.prepare('UPDATE users SET full_name = ?, password_hash = ? WHERE id = ?').run(
+        nextName,
+        passwordHash,
+        existing.id
+      );
+      const token = signAuthToken({ userId: existing.id, role: 'STUDENT' });
+      res.status(200).json({
+        token,
+        user: {
+          id: existing.id,
+          fullName: nextName,
+          phone,
+          role: 'STUDENT',
+        },
+        registeredStudentsCount: getInteractiveStudentsCount(),
+      });
+      return;
+    }
+
     res.status(409).json({ error: 'رقم الهاتف مسجل بالفعل. يمكنك تسجيل الدخول مباشرة.' });
     return;
   }
@@ -149,6 +271,7 @@ router.post('/register', (req, res) => {
       phone,
       role: 'STUDENT',
     },
+    registeredStudentsCount: getInteractiveStudentsCount(),
   });
 });
 
@@ -167,7 +290,22 @@ router.post('/login', (req, res) => {
     .prepare('SELECT id, full_name, phone, password_hash, role FROM users WHERE phone = ?')
     .get(phone) as DbUser | undefined;
 
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+  if (!user) {
+    res.status(401).json({ error: 'رقم الهاتف أو كلمة المرور غير صحيحة.' });
+    return;
+  }
+
+  if (user.role === 'STUDENT' && !isValidBcryptHash(user.password_hash)) {
+    res.status(403).json({
+      error:
+        'حسابك مسجل لدينا من النسخة السحابية ويحتاج تعيين كلمة مرور جديدة للدخول. أدخل اسمك واضغط «إنشاء الحساب والمتابعة» لتفعيل حسابك بنفس رقم الهاتف.',
+      needsPasswordSetup: true,
+      fullName: user.full_name && user.full_name !== 'طالب' ? user.full_name : '',
+    });
+    return;
+  }
+
+  if (!bcrypt.compareSync(password, user.password_hash)) {
     res.status(401).json({ error: 'رقم الهاتف أو كلمة المرور غير صحيحة.' });
     return;
   }
@@ -182,6 +320,64 @@ router.post('/login', (req, res) => {
       role: user.role,
     },
   });
+});
+
+router.post('/firebase-admin-login', async (req, res) => {
+  const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+  if (!idToken) {
+    res.status(400).json({ error: 'رمز التحقق السحابي غير موجود.' });
+    return;
+  }
+
+  try {
+    const decoded = await verifyFirebaseAdminToken(idToken);
+    const db = getDb();
+
+    let adminUser = db
+      .prepare(`SELECT id, full_name, phone, role FROM users WHERE role = 'ADMIN' ORDER BY id ASC LIMIT 1`)
+      .get() as Pick<DbUser, 'id' | 'full_name' | 'phone' | 'role'> | undefined;
+
+    if (!adminUser) {
+      const displayName =
+        typeof decoded.name === 'string' && decoded.name.trim().length >= 2
+          ? decoded.name.trim().slice(0, 80)
+          : `مدير منصة ${settings.PLATFORM_NAME}`;
+      const fallbackPhone = normalizePhone(process.env.ADMIN_PHONE || '') || '01151505979';
+      const randomHash = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 12);
+      const info = db
+        .prepare(
+          `INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'ADMIN')`
+        )
+        .run(displayName, fallbackPhone, randomHash);
+      adminUser = {
+        id: Number(info.lastInsertRowid),
+        full_name: displayName,
+        phone: fallbackPhone,
+        role: 'ADMIN',
+      };
+    }
+
+    const token = signAuthToken({ userId: adminUser.id, role: 'ADMIN' });
+    res.json({
+      token,
+      user: {
+        id: adminUser.id,
+        fullName: adminUser.full_name,
+        phone: adminUser.phone,
+        role: 'ADMIN',
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'FORBIDDEN_ADMIN_EMAIL') {
+      res.status(403).json({
+        error: 'حساب Google هذا غير مصرّح له بالدخول كأدمن للمنصة.',
+      });
+      return;
+    }
+    res.status(401).json({
+      error: 'تعذر التحقق من جلسة Google السحابية، يرجى المحاولة مرة أخرى.',
+    });
+  }
 });
 
 router.get('/me', requireAuth, (req: AuthenticatedRequest, res) => {

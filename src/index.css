@@ -2,34 +2,80 @@
 
 @layer base {
   :root {
-    --font-ui: 'Cairo', 'Noto Kufi Arabic', system-ui, sans-serif;
-    --font-academic: 'Noto Naskh Arabic', 'Amiri', serif;
+    --bg: #0b1118;
+    --bg-card: #111a24;
+    --bg-card-sub: #162230;
+    --ink: #f0f4f8;
+    --ink-dim: #94a3b8;
+    --ink-faint: rgba(240, 244, 248, 0.12);
+    --accent: #00e5a3;
+    --accent-hover: #00cca0;
+    --accent-glow: rgba(0, 229, 163, 0.15);
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --blue: #38bdf8;
+    --purple: #a855f7;
+    --font-ui: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    --font-display: 'Changa', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
   html {
     direction: rtl;
     font-family: var(--font-ui);
-    scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--bg);
+    color: var(--ink);
     font-family: var(--font-ui);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #0b1118;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
   .font-academic {
-    font-family: var(--font-academic);
+    font-family: var(--font-ui);
   }
 
   h1,
   h2,
   h3 {
     text-wrap: balance;
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b1118;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(240, 244, 248, 0.16);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 229, 163, 0.35);
   }
 }
 
